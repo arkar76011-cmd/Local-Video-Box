@@ -1,9 +1,7 @@
-# PyInstaller / Build outputs (ဒါတွေကို GitHub ပေါ် မတင်သင့်ပါ)
 build/
 dist/
 *.exe
 
-# Python cache & virtual environments
 __pycache__/
 *.py[cod]
 *$py.class
