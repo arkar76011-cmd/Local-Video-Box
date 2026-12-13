@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta charset="UTF-8" />
+  <title>Local Video Box — Local Codec Inspector &amp; 5×5 Full HD Thumbnails</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="./tailwind.css" />
+  <link rel="stylesheet" href="./LVB.css" />
+
+  <style>
+    @keyframes limelightPulse {
+      0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.85), 0 0 12px 2px rgba(56, 189, 248, 0.9);
+      }
+      50% {
+        opacity: 0.35;
+        transform: scale(1.25);
+        box-shadow: 0 0 0 6px rgba(56, 189, 248, 0), 0 0 4px 1px rgba(56, 189, 248, 0.4);
+      }
+    }
+
+    .limelight-beacon {
+      background-color: #38bdf8;
+      animation: limelightPulse 1.3s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-surface-950 text-slate-100 antialiased selection:bg-accent-500/30 selection:text-accent-400">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+
+    <header class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 rounded-2xl bg-surface-900/90 border border-surface-800 p-4 sm:p-6 shadow-xl">
+      <div class="space-y-1 min-w-0">
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-accent-500/10 border border-accent-500/30 text-accent-400 text-xs font-medium">
+          <span class="h-2 w-2 rounded-full limelight-beacon"></span>
+          <span>Offline Local Codec Inspector &amp; 5×5 Full HD Thumbnails</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-white">
+          Local Video Box
+        </h1>
+        <p class="text-sm text-slate-400">
+          Offline desktop video playback with native system codec support, screenshots, and 5×5 1920×1080 thumbnails.
+        </p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+        <input id="subtitleInput" type="file" accept=".srt,.vtt,text/vtt" class="hidden" />
+        <input id="fallbackFolderInput" type="file" webkitdirectory directory multiple accept="video/*" class="hidden" />
+        <input id="fallbackFilesInput" type="file" multiple accept="video/*" class="hidden" />
+
+        <button
+          id="grantFolderBtn"
+          type="button"
+          class="inline-flex items-center justify-center gap-2 rounded-xl bg-accent-500 hover:bg-accent-400 active:bg-accent-400 text-slate-950 font-semibold text-sm px-4 py-2.5 transition cursor-pointer shadow-lg shadow-accent-500/20"
+        >
+          <span>Select Folder (Offline)</span>
+        </button>
+
+        <button
+          id="grantFilesBtn"
+          type="button"
+          class="inline-flex items-center justify-center gap-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-100 font-semibold text-sm px-4 py-2.5 border border-surface-700 transition cursor-pointer"
+        >
+          <span>Select Videos</span>
+        </button>
+
+        <button
+          id="addSubtitleBtn"
+          type="button"
+          class="inline-flex items-center justify-center gap-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-accent-400 font-semibold text-sm px-4 py-2.5 border border-surface-700 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          disabled
+        >
+          <span>Add Subtitles</span>
+        </button>
+
+        <button
+          id="clearVideoBtn"
+          type="button"
+          class="inline-flex items-center justify-center gap-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 font-medium text-sm px-4 py-2.5 border border-surface-700 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          disabled
+        >
+          <span>Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <div
+      id="statusBanner"
+      role="status"
+      class="hidden rounded-xl border px-4 py-3 text-sm font-medium flex items-center justify-between gap-3 transition-all"
+    >
+      <span id="statusBannerText"></span>
+      <button
+        id="dismissStatusBtn"
+        type="button"
+        class="text-xs uppercase tracking-wider opacity-75 hover:opacity-100 cursor-pointer p-1"
+        aria-label="Dismiss message"
+      >
+        ✕
+      </button>
+    </div>
+
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <section class="lg:col-span-7 space-y-5 min-w-0">
+        <div class="space-y-4 rounded-2xl bg-surface-900 border border-surface-800 p-4 sm:p-5 shadow-xl">
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-surface-800">
+            <div class="flex items-center gap-2 shrink-0">
+              <label for="videoTitleInput" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Title
+              </label>
+              <span id="queuePositionBadge" class="text-xs font-mono px-2 py-0.5 rounded-md bg-surface-800 text-accent-400 border border-surface-700">
+                0 / 0
+              </span>
+              <span id="subtitleBadge" class="text-xs font-mono px-2 py-0.5 rounded-md bg-surface-800 text-slate-300 border border-surface-700">
+                No Subs
+              </span>
+            </div>
+            <input
+              id="videoTitleInput"
+              type="text"
+              value="Untitled Local Video"
+              placeholder="Enter video title..."
+              class="w-full sm:max-w-md rounded-lg bg-surface-950 border border-surface-700 focus:border-accent-400 focus:outline-none px-3 py-2 text-sm font-medium text-white transition"
+            />
+          </div>
+
+          <div
+            id="playerStage"
+            class="relative w-full aspect-video rounded-xl bg-surface-950 border border-surface-800 overflow-hidden flex items-center justify-center group"
+          >
+            <div id="emptyPlayerState" class="flex flex-col items-center justify-center text-center p-6 space-y-2">
+              <div class="h-14 w-14 rounded-2xl bg-surface-900 border border-surface-800 flex items-center justify-center text-slate-500">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-slate-300">Select a local video or folder to start offline playback</p>
+              <p class="text-xs text-slate-500">Streams local video files directly using installed system codecs.</p>
+            </div>
+
+            <video
+              id="videoElement"
+              class="hidden w-full h-full object-contain bg-black"
+              playsinline
+              autoplay
+              preload="metadata"
+              crossorigin="anonymous"
+            ></video>
+
+            <div
+              id="fullscreenTopBar"
+              class="hidden items-center gap-2 absolute top-3 right-3 z-30 rounded-xl bg-surface-900/90 border border-surface-700/80 px-2.5 py-1.5 shadow-xl backdrop-blur-sm transition-all duration-200"
+            >
+              <button
+                id="fsWinMinimizeBtn"
+                type="button"
+                title="Minimize"
+                aria-label="Minimize window"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-mono font-bold transition cursor-pointer"
+              >
+                —
+              </button>
+
+              <button
+                id="fsWinExitFullscreenBtn"
+                type="button"
+                title="Exit Fullscreen"
+                aria-label="Exit fullscreen"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-800 hover:bg-surface-700 text-accent-400 text-xs font-mono font-bold transition cursor-pointer"
+              >
+                ⤡
+              </button>
+
+              <button
+                id="fsWinCloseBtn"
+                type="button"
+                title="Close"
+                aria-label="Close window"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-surface-800 hover:bg-rose-500/25 hover:text-rose-300 text-slate-200 text-xs font-mono font-bold transition cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div
+              id="fullscreenOverlayBar"
+              class="hidden flex-col gap-2.5 absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/95 via-black/80 to-transparent px-4 sm:px-6 pt-8 pb-4 opacity-100 transition-opacity duration-300"
+            >
+              <div class="flex items-center gap-3">
+                <span id="fsCurrentTimeLabel" class="text-xs font-mono text-slate-300 w-12 shrink-0">00:00</span>
+                <input
+                  id="fsSeekSlider"
+                  type="range"
+                  min="0"
+                  max="1000"
+                  value="0"
+                  step="1"
+                  aria-label="Fullscreen seek timeline"
+                  class="video-range w-full"
+                  disabled
+                />
+                <span id="fsDurationLabel" class="text-xs font-mono text-slate-300 w-12 text-right shrink-0">00:00</span>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    id="fsPlayPauseBtn"
+                    type="button"
+                    class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent-500 hover:bg-accent-400 text-slate-950 font-semibold text-xs px-3.5 py-2 transition cursor-pointer disabled:opacity-40"
+                    disabled
+                  >
+                    <span id="fsPlayPauseText">Play</span>
+                  </button>
+
+                  <button
+                    id="fsPrevTrackBtn"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-lg bg-surface-900/90 hover:bg-surface-800 text-slate-100 text-xs font-semibold px-3 py-2 border border-surface-700 transition cursor-pointer disabled:opacity-40"
+                    disabled
+                  >
+                    <span>Prev Track</span>
+                  </button>
+
+                  <button
+                    id="fsSkipBack10Btn"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-lg bg-surface-900/90 hover:bg-surface-800 text-accent-400 text-xs font-mono font-semibold px-3 py-2 border border-surface-700 transition cursor-pointer disabled:opacity-40"
+                    disabled
+                  >
+                    <span>-10s</span>
+                  </button>
+
+                  <button
+                    id="fsSkipFwd10Btn"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-lg bg-surface-900/90 hover:bg-surface-800 text-accent-400 text-xs font-mono font-semibold px-3 py-2 border border-surface-700 transition cursor-pointer disabled:opacity-40"
+                    disabled
+                  >
+                    <span>+10s</span>
+                  </button>
+
+                  <button
+                    id="fsNextTrackBtn"
+                    type="button"
+                    class="inline-flex items-center gap-1 rounded-lg bg-surface-900/90 hover:bg-surface-800 text-slate-100 text-xs font-semibold px-3 py-2 border border-surface-700 transition cursor-pointer disabled:opacity-40"
+                    disabled
+                  >
+                    <span>Next Track</span>
+                  </button>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                  <button
+                    id="fsMuteBtn"
+                    type="button"
+                    aria-label="Fullscreen mute toggle"
+                    class="inline-flex items-center justify-center rounded-lg bg-surface-900/90 hover:bg-surface-800 text-slate-200 px-2.5 py-2 border border-surface-700 text-xs font-mono transition cursor-pointer disabled:opacity-40"
+                    disabled
+                  >
+                    <span id="fsMuteLabel">Vol</span>
+                  </button>
+
+                  <input
+                    id="fsVolumeSlider"
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.02"
+                    value="1"
+                    aria-label="Fullscreen volume line"
+                    class="video-range w-24 sm:w-32"
+                    disabled
+                  />
+
+                  <button
+                    id="fsExitBtn"
+                    type="button"
+                    class="inline-flex items-center justify-center rounded-lg bg-surface-900/90 hover:bg-surface-800 text-slate-200 px-3 py-2 border border-surface-700 text-xs font-semibold transition cursor-pointer"
+                  >
+                    <span>Exit Full</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-3 pt-1">
+            <div class="flex items-center gap-3">
+              <span id="currentTimeLabel" class="text-xs font-mono text-slate-400 w-12 shrink-0">00:00</span>
+              <input
+                id="seekSlider"
+                type="range"
+                min="0"
+                max="1000"
+                value="0"
+                step="1"
+                aria-label="Seek video timeline"
+                class="video-range w-full"
+                disabled
+              />
+              <span id="durationLabel" class="text-xs font-mono text-slate-400 w-12 text-right shrink-0">00:00</span>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-surface-800/80">
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="prevTrackBtn"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-semibold px-3 py-2 border border-surface-700 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled
+                >
+                  <span>Prev Track</span>
+                </button>
+                <button
+                  id="skipBack10Btn"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-xl bg-surface-800 hover:bg-surface-700 text-accent-400 text-xs font-mono font-semibold px-3 py-2 border border-surface-700 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled
+                >
+                  <span>-10s</span>
+                </button>
+                <button
+                  id="skipFwd10Btn"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-xl bg-surface-800 hover:bg-surface-700 text-accent-400 text-xs font-mono font-semibold px-3 py-2 border border-surface-700 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled
+                >
+                  <span>+10s</span>
+                </button>
+                <button
+                  id="nextTrackBtn"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-semibold px-3 py-2 border border-surface-700 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled
+                >
+                  <span>Next Track</span>
+                </button>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="screenshotBtn"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 text-xs font-semibold px-3 py-2 border border-emerald-500/40 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled
+                >
+                  <span>Screenshot</span>
+                </button>
+                <button
+                  id="makeThumbnailBtn"
+                  type="button"
+                  class="inline-flex items-center gap-1 rounded-xl bg-accent-500/15 hover:bg-accent-500/25 text-accent-400 text-xs font-semibold px-3 py-2 border border-accent-500/40 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled
+                >
+                  <span>Refresh 5x5</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <button
+                  id="playPauseBtn"
+                  type="button"
+                  aria-label="Play or pause video"
+                  class="inline-flex items-center justify-center gap-2 rounded-xl bg-accent-500 hover:bg-accent-400 active:bg-accent-400 text-slate-950 font-semibold text-sm px-4 py-2.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled
+                >
+                  <svg id="playIcon" class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                  <svg id="pauseIcon" class="w-4 h-4 fill-current hidden" viewBox="0 0 24 24">
+                    <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+                  </svg>
+                  <span id="playPauseText">Play</span>
+                </button>
+
+                <button
+                  id="muteBtn"
+                  type="button"
+                  aria-label="Toggle mute"
+                  class="inline-flex items-center justify-center rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 p-2.5 border border-surface-700 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled
+                >
+                  <svg id="volumeOnIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                  </svg>
+                  <svg id="volumeOffIcon" class="w-4 h-4 hidden text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                  </svg>
+                </button>
+
+                <input
+                  id="volumeSlider"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.02"
+                  value="1"
+                  aria-label="Volume control"
+                  class="video-range w-20 sm:w-24"
+                  disabled
+                />
+              </div>
+
+              <div class="flex items-center gap-2">
+                <label class="inline-flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none mr-1">
+                  <input id="autoNextToggle" type="checkbox" checked class="rounded border-surface-700 bg-surface-950 text-accent-500" />
+                  <span>Auto Next</span>
+                </label>
+
+                <label for="speedSelect" class="sr-only">Playback speed</label>
+                <select
+                  id="speedSelect"
+                  aria-label="Playback speed"
+                  class="rounded-xl bg-surface-800 border border-surface-700 text-xs font-mono font-medium text-slate-200 px-3 py-2.5 focus:outline-none focus:border-accent-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled
+                >
+                  <option value="0.5">0.5x</option>
+                  <option value="0.75">0.75x</option>
+                  <option value="1" selected>1.0x</option>
+                  <option value="1.25">1.25x</option>
+                  <option value="1.5">1.5x</option>
+                  <option value="2">2.0x</option>
+                </select>
+
+                <button
+                  id="fullscreenBtn"
+                  type="button"
+                  aria-label="Toggle fullscreen"
+                  class="inline-flex items-center justify-center rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 p-2.5 border border-surface-700 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                  disabled
+                >
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-surface-900 border border-surface-800 p-4 sm:p-5 shadow-xl space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base font-bold text-white">
+                Thumbnail Preview (5×5 • 1920×1080)
+              </h2>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="compressSelect" class="text-xs font-mono text-slate-300">
+                Compress:
+              </label>
+              <select
+                id="compressSelect"
+                aria-label="Thumbnail compression level 1 to 9"
+                class="rounded-xl bg-surface-800 border border-surface-700 text-xs font-mono font-semibold text-accent-400 px-3 py-1.5 focus:outline-none focus:border-accent-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                disabled
+              >
+                <option value="1">1 (Max Compress)</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5" selected>5 (Balanced)</option>
+                <option value="6">6</option>
+                <option value="7">7</option>
+                <option value="8">8</option>
+                <option value="9">9 (Best Quality)</option>
+              </select>
+
+              <button
+                id="downloadThumbBtn"
+                type="button"
+                class="inline-flex items-center gap-1 rounded-xl bg-accent-500 hover:bg-accent-400 text-slate-950 text-xs font-semibold px-3 py-1.5 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                disabled
+              >
+                <span>Save Thumbnail</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-xl bg-surface-950 border border-surface-800 p-3 flex items-center justify-center overflow-hidden">
+            <canvas
+              id="studioCanvas"
+              width="1920"
+              height="1080"
+              class="w-full aspect-video rounded-lg bg-surface-900 object-contain"
+            ></canvas>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-surface-900 border border-surface-800 p-4 sm:p-5 shadow-xl space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-white">
+              Arranged Video Files
+            </h2>
+            <span id="videoCountBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-surface-800 text-slate-300 border border-surface-700">
+              0 videos
+            </span>
+          </div>
+
+          <div id="videoListContainer" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+            <p class="text-xs text-slate-500 py-4 text-center">
+              Select a folder or video files to list them automatically.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="lg:col-span-5 space-y-6 min-w-0">
+
+        <div class="rounded-2xl bg-surface-900 border border-surface-800 p-4 sm:p-5 shadow-xl space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-bold text-white">
+              MediaInfo
+            </h2>
+            <span id="fileSizeBadge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-surface-800 text-slate-300 border border-surface-700">
+              0 MB
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="rounded-xl bg-surface-950/90 border border-surface-700/70 p-3.5 space-y-1 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Resolution</span>
+                <span id="qualityBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-accent-500/15 text-accent-400 border border-accent-500/30">
+                  —
+                </span>
+              </div>
+              <p id="resolutionValue" class="text-lg font-mono font-bold text-white truncate">0 × 0</p>
+            </div>
+
+            <div class="rounded-xl bg-surface-950/90 border border-surface-700/70 p-3.5 space-y-1 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Aspect Ratio</span>
+                <span id="orientationBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-surface-800 text-slate-300 border border-surface-700">
+                  —
+                </span>
+              </div>
+              <p id="ratioValue" class="text-lg font-mono font-bold text-white truncate">—</p>
+              <p id="ratioDecimalValue" class="text-[11px] font-mono text-slate-400">Decimal: —</p>
+            </div>
+
+            <div class="rounded-xl bg-surface-950/90 border border-surface-700/70 p-3.5 space-y-1 min-w-0">
+              <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Container / MIME</span>
+              <p id="formatExtValue" class="text-lg font-mono font-bold text-white truncate">—</p>
+              <p id="formatMimeValue" class="text-[11px] font-mono text-slate-400 truncate">MIME: —</p>
+            </div>
+
+            <div class="rounded-xl bg-surface-950/90 border border-surface-700/70 p-3.5 space-y-1 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Codec</span>
+                <span id="codecConfidenceBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-md bg-surface-800 text-slate-300 border border-surface-700">
+                  —
+                </span>
+              </div>
+              <p id="codecSummaryValue" class="text-sm font-mono font-bold text-white truncate" title="No codec detected">—</p>
+              <p id="audioCodecValue" class="text-[11px] font-mono text-slate-400 truncate">Audio: —</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-surface-900 border border-surface-800 p-4 sm:p-5 shadow-xl space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold text-white">
+              Live Stream Statistics
+            </h2>
+            <span id="liveStateBadge" class="text-[11px] font-mono px-2.5 py-0.5 rounded bg-surface-800 text-slate-300 border border-surface-700">
+              IDLE
+            </span>
+          </div>
+
+          <div id="liveStatsTree" class="rounded-xl bg-surface-950 border border-surface-800 p-4 text-xs sm:text-[13px] space-y-2 select-text">
+            <div>
+              <button
+                type="button"
+                data-collapse-target="audioStatsBody"
+                aria-expanded="true"
+                class="w-full flex items-center gap-1.5 font-semibold text-slate-100 hover:text-accent-400 transition cursor-pointer text-left py-0.5"
+              >
+                <span class="collapse-arrow text-slate-400 text-[11px] w-3 inline-block">⌄</span>
+                <span>Audio</span>
+              </button>
+              <div id="audioStatsBody" class="pl-5 space-y-1 mt-1 text-slate-300">
+                <div class="flex items-center justify-between">
+                  <span>Decoded</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statAudioDecoded" class="text-white tabular-nums">0</span>
+                    <span class="text-slate-400 w-14">blocks</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>Played</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statAudioPlayed" class="text-white tabular-nums">0</span>
+                    <span class="text-slate-400 w-14">buffers</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>Lost</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statAudioLost" class="text-white tabular-nums">0</span>
+                    <span class="text-slate-400 w-14">buffers</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-1">
+              <button
+                type="button"
+                data-collapse-target="videoStatsBody"
+                aria-expanded="true"
+                class="w-full flex items-center gap-1.5 font-semibold text-slate-100 hover:text-accent-400 transition cursor-pointer text-left py-0.5"
+              >
+                <span class="collapse-arrow text-slate-400 text-[11px] w-3 inline-block">⌄</span>
+                <span>Video</span>
+              </button>
+              <div id="videoStatsBody" class="pl-5 space-y-1 mt-1 text-slate-300">
+                <div class="flex items-center justify-between">
+                  <span>Decoded</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statVideoDecoded" class="text-white tabular-nums">0</span>
+                    <span class="text-slate-400 w-14">blocks</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>Displayed</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statVideoDisplayed" class="text-white tabular-nums">0</span>
+                    <span class="text-slate-400 w-14">frames</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>Lost</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statVideoLost" class="text-white tabular-nums">0</span>
+                    <span class="text-slate-400 w-14">frames</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-1">
+              <button
+                type="button"
+                data-collapse-target="inputStatsBody"
+                aria-expanded="true"
+                class="w-full flex items-center gap-1.5 font-semibold text-slate-100 hover:text-accent-400 transition cursor-pointer text-left py-0.5"
+              >
+                <span class="collapse-arrow text-slate-400 text-[11px] w-3 inline-block">⌄</span>
+                <span>Input/Read</span>
+              </button>
+              <div id="inputStatsBody" class="pl-5 space-y-1 mt-1 text-slate-300">
+                <div class="flex items-center justify-between">
+                  <span>Media data size</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statMediaDataSize" class="text-white tabular-nums">0</span>
+                    <span class="text-slate-400 w-14">KiB</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="text-slate-500 text-[10px]">&gt;</span>
+                    <span>Input bitrate</span>
+                  </span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statInputBitrate" class="text-white tabular-nums">0</span>
+                    <span class="text-slate-400 w-14">kb/s</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>Demuxed data size</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statDemuxedDataSize" class="text-white tabular-nums">0</span>
+                    <span class="text-slate-400 w-14">KiB</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>Content bitrate</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statContentBitrate" class="text-white tabular-nums">0</span>
+                    <span class="text-slate-400 w-14">kb/s</span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>Discarded (corrupted)</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statDiscardedCorrupted" class="text-white tabular-nums">0</span>
+                    <span class="w-14"></span>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span>Dropped (discontinued)</span>
+                  <div class="flex items-center gap-2 font-mono">
+                    <span id="statDroppedDiscontinued" class="text-white tabular-nums">0</span>
+                    <span class="w-14"></span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-surface-900 border border-surface-800 p-4 sm:p-5 shadow-xl space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-950 border border-surface-800 text-xs font-semibold text-accent-400">
+              MediaInfo Text
+            </span>
+
+            <button
+              id="copyCodeBtn"
+              type="button"
+              class="inline-flex items-center gap-1.5 rounded-xl bg-surface-800 hover:bg-surface-700 text-slate-200 text-xs font-semibold px-3.5 py-2 border border-surface-700 transition cursor-pointer"
+            >
+              <span id="copyCodeLabel">Copy</span>
+            </button>
+          </div>
+
+          <pre class="rounded-xl bg-surface-950 border border-surface-800 p-3.5 text-xs font-mono text-slate-200 overflow-x-auto max-h-80 leading-relaxed"><code id="codeOutputBox"></code></pre>
+        </div>
+      </section>
+   </main>
+  </div>
+
+  <script src="./LVB.js"></script>
+</body>
+</html>
