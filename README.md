@@ -47,7 +47,7 @@ Make sure you have **Python 3.10+** installed on your system.
 Clone the repository and install the required dependencies:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/local-video-box.git
+git clone https://github.com/arkar76011-cmd/local-video-box.git
 cd local-video-box
 pip install -r requirements.txt
 ```
